@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetMap</title>
+  <style>
+    :root {
+      --bg: #e9edf0;
+      --panel: #f7f9fa;
+      --ink: #18222d;
+      --muted: #5d6b79;
+      --line: #cdd5dc;
+      --up: #0e7c66;
+      --down: #8a97a3;
+      --sw: #274c9c;
+      --warn: #b45f06;
+      --focus: #274c9c;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11161b;
+        --panel: #181f26;
+        --ink: #e4eaf0;
+        --muted: #8d9aa7;
+        --line: #2b3640;
+        --up: #35c4a3;
+        --down: #5f6d7a;
+        --sw: #7aa2ff;
+        --warn: #f0a548;
+        --focus: #7aa2ff;
+        color-scheme: dark;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12.5px;
+    }
+
+    .dim {
+      color: var(--muted);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 28px;
+      padding: 10px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      font-size: 17px;
+      margin: 0;
+      letter-spacing: .2px;
+    }
+
+    .counts {
+      display: flex;
+      gap: 18px;
+    }
+
+    .counts b {
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .counts span {
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-left: auto;
+      text-align: right;
+    }
+
+    .status .err {
+      color: var(--warn);
+    }
+
+    #alert {
+      padding: 8px 18px;
+      background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+      color: var(--ink);
+      border-bottom: 1px solid var(--warn);
+    }
+
+    #alert[hidden] {
+      display: none;
+    }
+
+    nav {
+      display: flex;
+      gap: 2px;
+      padding: 0 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+
+    nav button {
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 10px 14px;
+      color: var(--muted);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    nav button[aria-selected="true"] {
+      color: var(--ink);
+      border-bottom-color: var(--sw);
+      font-weight: 600;
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    section {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+
+    section.on {
+      display: block;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+    }
+
+    .mapbar {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .btn {
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 11px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      border-color: var(--muted);
+    }
+
+    .btn.primary {
+      background: var(--sw);
+      border-color: var(--sw);
+      color: #fff;
+    }
+
+    .btn.danger {
+      color: var(--warn);
+      border-color: var(--warn);
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .seg button {
+      background: var(--panel);
+      color: var(--muted);
+      border: 0;
+      padding: 5px 11px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .seg button+button {
+      border-left: 1px solid var(--line);
+    }
+
+    .seg button[aria-pressed="true"] {
+      background: var(--sw);
+      color: #fff;
+    }
+
+    .legend {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 2;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 11px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      color: var(--muted);
+      font-size: 12.5px;
+      max-width: calc(100% - 24px);
+    }
+
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: -1px;
+    }
+
+    .legend i.dash {
+      width: 18px;
+      height: 0;
+      border-radius: 0;
+      border-top: 2px dashed var(--muted);
+      vertical-align: 3px;
+    }
+
+    #drawer {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: min(390px, 100%);
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      padding: 16px;
+      overflow: auto;
+      transform: translateX(100%);
+      transition: transform .18s ease;
+      z-index: 3;
+    }
+
+    #drawer.open {
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #drawer {
+        transition: none;
+      }
+    }
+
+    #drawer h2 {
+      margin: 0 70px 2px 0;
+      font-size: 16px;
+    }
+
+    #drawer .close {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 5px 10px;
+      margin: 14px 0;
+    }
+
+    dt {
+      color: var(--muted);
+    }
+
+    dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    h3 {
+      font-size: 13px;
+      margin: 18px 0 6px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      border: 1px solid currentColor;
+    }
+
+    .pill.up {
+      color: var(--up);
+    }
+
+    .pill.down {
+      color: var(--down);
+    }
+
+    .pill.dev {
+      color: var(--sw);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .fld {
+      display: grid;
+      gap: 3px;
+      margin: 11px 0;
+    }
+
+    .fld>label {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .fld input,
+    .fld textarea,
+    .fld select {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      width: 100%;
+    }
+
+    .note {
+      white-space: pre-wrap;
+    }
+
+    .msg {
+      margin-top: 12px;
+      color: var(--up);
+    }
+
+    .msg.err {
+      color: var(--warn);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .icons {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+      gap: 6px;
+    }
+
+    .icons button {
+      height: 46px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      font: inherit;
+      font-size: 11px;
+    }
+
+    .icons button img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+
+    .icons button[aria-pressed="true"] {
+      border-color: var(--sw);
+      outline: 2px solid var(--sw);
+    }
+
+    .scroll {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      padding: 14px 18px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .filter {
+      width: min(380px, 100%);
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    tbody tr:hover {
+      background: color-mix(in srgb, var(--sw) 8%, var(--panel));
+      cursor: pointer;
+    }
+
+    td.ip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    td.ip img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--up);
+      flex: none;
+    }
+
+    .dot.down {
+      background: var(--down);
+    }
+
+    ul.ev {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+
+    ul.ev li {
+      display: grid;
+      grid-template-columns: 150px 110px 1fr;
+      gap: 10px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    ul.ev .t {
+      color: var(--muted);
+    }
+
+    ul.ev .k.new,
+    ul.ev .k.mac_changed {
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    ul.ev .k.down {
+      color: var(--down);
+      font-weight: 600;
+    }
+
+    ul.ev .k.up {
+      color: var(--up);
+      font-weight: 600;
+    }
+
+    .empty {
+      padding: 28px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      ul.ev li {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .status {
+        margin-left: 0;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>NetMap</h1>
+    <div class="counts" aria-live="polite">
+      <div><b id="c-up">–</b><span>activos</span></div>
+      <div><b id="c-down">–</b><span>caídos</span></div>
+      <div><b id="c-sw">–</b><span>router/switch</span></div>
+    </div>
+    <div class="status" id="status"></div>
+  </header>
+  <div id="alert" role="alert" hidden></div>
+
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="map">Mapa</button>
+    <button role="tab" aria-selected="false" data-tab="hosts">Equipos</button>
+    <button role="tab" aria-selected="false" data-tab="events">Cambios recientes</button>
+  </nav>
+
+  <main>
+    <section id="tab-map" class="on">
+      <div class="mapbar">
+        <div class="seg" role="group" aria-label="Tipo de vista">
+          <button id="m-tree" type="button" aria-pressed="true">Jerarquía</button>
+          <button id="m-subnet" type="button" aria-pressed="false">Por subred</button>
+        </div>
+        <button class="btn" id="relayout" type="button">Reordenar</button>
+        <button class="btn" id="fit" type="button">Ajustar a pantalla</button>
+      </div>
+      <div id="map"></div>
+      <div class="legend">
+        <span><i style="background:var(--up)"></i>Activo</span>
+        <span><i style="background:var(--down)"></i>Caído</span>
+        <span><i style="background:var(--sw)"></i>Router / switch</span>
+        <span><i class="dash"></i>Supuesto o último puerto conocido</span>
+        <span><i class="dash" style="border-top-style:dotted;border-top-color:var(--up)"></i>WiFi</span>
+      </div>
+      <aside id="drawer" aria-label="Detalle">
+        <button class="btn close" id="close" type="button" aria-label="Cerrar detalle">Cerrar</button>
+        <div id="detail"></div>
+      </aside>
+    </section>
+
+    <section id="tab-hosts">
+      <div class="scroll">
+        <div class="toolbar">
+          <input class="filter" id="filter" type="search"
+            placeholder="Filtrar por IP, nombre, tipo, ubicación, MAC o fabricante" aria-label="Filtrar equipos">
+          <button class="btn danger" id="purge" type="button">Quitar caídos</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th data-k="ip">IP</th>
+              <th data-k="name">Nombre</th>
+              <th data-k="kind">Tipo</th>
+              <th data-k="mac">MAC</th>
+              <th data-k="vendor">Fabricante</th>
+              <th data-k="subnet">Subred</th>
+              <th data-k="open_ports">Puertos</th>
+              <th data-k="last_seen">Visto</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="rows-empty" hidden>Todavía no hay equipos. Ejecuta el primer escaneo: <span
+            class="mono">php bin/scan.php discover</span></div>
+      </div>
+    </section>
+
+    <section id="tab-events">
+      <div class="scroll">
+        <ul class="ev" id="events"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+  <script>
+    const $ = (s, r = document) => r.querySelector(s);
+    const api = async (a, q = '') => {
+      const r = await fetch(`api.php?a=${a}${q}`, { cache: 'no-store' });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || j === null) throw new Error((j && j.error) || `Respuesta inválida del servidor (HTTP ${r.status})`);
+      return j;
+    };
+    const post = async (a, body = {}) => {
+      const r = await fetch(`api.php?a=${a}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-NetMap': '1' }, body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      return j;
+    };
+    const el = (tag, props = {}, ...kids) => {
+      const n = Object.assign(document.createElement(tag), props);
+      kids.flat().forEach(k => n.append(k instanceof Node ? k : document.createTextNode(k ?? '')));
+      return n;
+    };
+    const EV = { new: 'Nuevo', down: 'Caído', up: 'Recuperado', mac_changed: 'MAC cambió', port_changed: 'Cambió de puerto' };
+    const ago = s => {
+      if (!s) return 'nunca';
+      const d = (Date.now() - new Date(s.replace(' ', 'T')).getTime()) / 1000;
+      if (d < 90) return 'hace instantes';
+      if (d < 5400) return `hace ${Math.round(d / 60)} min`;
+      if (d < 129600) return `hace ${Math.round(d / 3600)} h`;
+      return `hace ${Math.round(d / 86400)} d`;
+    };
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+    /* ---------- iconos (trazos 24x24) ---------- */
+    const ICONS = {
+      pc: { n: 'PC', d: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>' },
+      laptop: { n: 'Portátil', d: '<rect x="5" y="5" width="14" height="10" rx="1.2"/><path d="M2.5 19h19"/>' },
+      server: { n: 'Servidor', d: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/>' },
+      nas: { n: 'NAS', d: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h3"/>' },
+      printer: { n: 'Impresora', d: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><rect x="7" y="14" width="10" height="7"/>' },
+      camera: { n: 'Cámara', d: '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>' },
+      phone: { n: 'Móvil', d: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>' },
+      ipphone: { n: 'Teléfono IP', d: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>' },
+      ap: { n: 'Access Point', d: '<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>' },
+      router: { n: 'Router', d: '<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 16.5h.01M11 16.5h.01M7 13V8M17 13V8"/>' },
+      switch: { n: 'Switch', d: '<rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/>' },
+      firewall: { n: 'Firewall', d: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>' },
+      proxy: { n: 'Proxy inverso', d: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>' },
+      tv: { n: 'TV', d: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8"/>' },
+      iot: { n: 'IoT', d: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>' },
+      generic: { n: 'Genérico', d: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>' },
+    };
+    const KINDS = ['PC', 'Portátil', 'Servidor', 'NAS', 'Impresora', 'Cámara', 'Móvil', 'Teléfono IP', 'Access Point',
+      'Router / Firewall', 'Switch', 'Proxy inverso', 'TV / Multimedia', 'IoT', 'Otro'];
+    const KIND_ICON = {
+      'pc': 'pc', 'portátil': 'laptop', 'servidor': 'server', 'nas': 'nas', 'impresora': 'printer', 'cámara': 'camera',
+      'móvil': 'phone', 'teléfono ip': 'ipphone', 'access point': 'ap', 'router / firewall': 'router', 'switch': 'switch',
+      'proxy inverso': 'proxy', 'tv / multimedia': 'tv', 'iot': 'iot', 'firewall': 'firewall'
+    };
+
+    function iconURL(key, color) {
+      if (key && key.includes('.')) return 'icons/' + encodeURIComponent(key);          // imagen propia
+      const d = (ICONS[key] || ICONS.generic).d;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+    const effIcon = d => d.icon || KIND_ICON[(d.kind || '').toLowerCase()] ||
+      (d.type === 'router' ? 'router' : d.type === 'switch' ? 'switch' : 'generic');
+
+    /* ---------- pestañas ---------- */
+    document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+      document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+      if (b.dataset.tab === 'map' && cy) cy.resize();
+    }));
+
+    /* ---------- avisos de error visibles ---------- */
+    const failures = {};
+    function report(name, err) {
+      if (err) failures[name] = err.message; else delete failures[name];
+      const box = $('#alert'), keys = Object.keys(failures);
+      box.hidden = !keys.length;
+      box.textContent = keys.map(k => `${k}: ${failures[k]}`).join('  ·  ');
+    }
+    const guarded = (name, fn) => async (...a) => { try { const r = await fn(...a); report(name); return r; } catch (e) { report(name, e); } };
+
+    /* ---------- resumen ---------- */
+    const loadSummary = guarded('Resumen', async () => {
+      const s = await api('summary');
+      $('#c-up').textContent = s.hosts_up; $('#c-down').textContent = s.hosts_down; $('#c-sw').textContent = s.switches;
+      $('#status').replaceChildren(
+        `Descubrimiento ${ago(s.last_discover)} · Servicios ${ago(s.last_ports)} · SNMP ${ago(s.last_snmp)}`,
+        ...s.switch_errors.map(e => el('div', { className: 'err' }, `${e.name}: ${e.last_error}`)));
+    });
+
+    /* ---------- mapa ---------- */
+    let cy = null, GRAPH = null, MODE = 'tree';
+    try { MODE = localStorage.getItem('netmap.mode') === 'subnet' ? 'subnet' : 'tree'; } catch (e) { }
+
+    const isDev = t => t === 'router' || t === 'switch';
+    function cyStyle() {
+      const ink = css('--ink'), tree = MODE === 'tree';
+      return [
+        { selector: 'node', style: { 'font-family': 'system-ui, sans-serif', color: ink, 'font-size': 10, 'text-wrap': 'wrap' } },
+        {
+          selector: 'node[type="host"], node[type="switch"], node[type="router"]', style: {
+            shape: 'ellipse', 'background-color': css('--panel'), 'border-width': 2, 'border-color': css('--up'),
+            'background-image': 'data(img)', 'background-fit': 'none', 'background-width': '62%', 'background-height': '62%',
+            'background-position-x': '50%', 'background-position-y': '50%', label: 'data(label)',
+            'text-valign': 'bottom', 'text-margin-y': 5, 'min-zoomed-font-size': 7
+          }
+        },
+        { selector: 'node[type="host"]', style: { width: 38, height: 38 } },
+        { selector: 'node[type="host"][status="down"]', style: { 'border-color': css('--down'), 'border-style': 'dashed', opacity: .8 } },
+        { selector: 'node[?custom]', style: { 'background-fit': 'contain', 'background-width': '80%', 'background-height': '80%' } },
+        {
+          selector: 'node[type="switch"], node[type="router"]', style: {
+            width: 54, height: 54, 'border-width': 3,
+            'border-color': css('--sw'), 'font-size': 11, 'font-weight': 600
+          }
+        },
+        {
+          selector: 'node[type="subnet"]', style: {
+            shape: 'round-rectangle', 'background-opacity': .35, 'background-color': css('--line'),
+            'border-width': 1, 'border-style': 'dashed', 'border-color': css('--muted'), label: 'data(label)',
+            'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4, color: css('--muted'), 'font-size': 11, padding: 22
+          }
+        },
+        {
+          selector: 'edge', style: {
+            width: 1.2, 'line-color': css('--muted'), 'curve-style': tree ? 'taxi' : 'bezier',
+            'taxi-direction': 'downward', 'taxi-turn': 24, label: 'data(label)', 'font-size': 8, color: css('--muted'),
+            'text-background-color': css('--bg'), 'text-background-opacity': .9, 'text-background-padding': 1,
+            'min-zoomed-font-size': 9
+          }
+        },
+        { selector: 'edge[via="trunk"]', style: { width: 3, 'line-color': css('--sw') } },
+        { selector: 'edge[via="manual"]', style: { width: 2, 'line-color': css('--ink') } },
+        { selector: 'edge[via="l3"], edge[via="recent"], edge[via="inferred"]', style: { 'line-style': 'dashed', opacity: .7 } },
+        { selector: 'edge[via="wifi"]', style: { 'line-style': 'dotted', width: 2, 'line-color': css('--up') } },
+        { selector: ':selected', style: { 'overlay-color': css('--warn'), 'overlay-opacity': .25 } },
+      ];
+    }
+
+    function applyIcons() {
+      if (!cy) return;
+      const ink = css('--ink'), mut = css('--muted');
+      cy.nodes().forEach(n => {
+        const d = n.data();
+        if (d.type === 'subnet') return;
+        const k = effIcon(d);
+        n.data('custom', k.includes('.'));
+        n.data('img', iconURL(k, d.status === 'down' ? mut : ink));
+      });
+    }
+
+    function elementsFor(g) {
+      const nodes = g.nodes.map(n => ({ data: { ...n.data } }));
+      if (MODE === 'subnet') {
+        const ids = new Set(g.subnets.map(s => 'net' + s.id));
+        nodes.forEach(n => { if (n.data.type === 'host' && ids.has(n.data.net)) n.data.parent = n.data.net; });
+        g.subnets.forEach(s => nodes.push({ data: { id: 'net' + s.id, label: s.name + '\n' + s.cidr, type: 'subnet' } }));
+      }
+      return [...nodes, ...g.edges.map(e => ({ data: { ...e.data } }))];
+    }
+
+    function runLayout() {
+      if (!cy) return;
+      if (MODE === 'subnet') {
+        cy.layout({ name: 'cose', animate: false, padding: 40, nodeRepulsion: 9000, idealEdgeLength: 70, componentSpacing: 90 }).run();
+        return;
+      }
+      let roots = cy.nodes('[type="router"]');
+      if (!roots.length) roots = cy.nodes('[type="switch"]').filter(n => n.incomers('edge').length === 0);
+      cy.layout({
+        name: 'breadthfirst', directed: true, roots: roots.length ? roots : undefined, padding: 40,
+        spacingFactor: 1.2, avoidOverlap: true, nodeDimensionsIncludeLabels: true, animate: false
+      }).run();
+    }
+
+    const loadMap = guarded('Mapa', async () => {
+      GRAPH = await api('graph');
+      if (cy) cy.destroy();
+      cy = cytoscape({ container: $('#map'), elements: elementsFor(GRAPH), style: cyStyle(), wheelSensitivity: .25, minZoom: .1, maxZoom: 3 });
+      applyIcons();
+      runLayout();
+      cy.on('tap', 'node[type="host"]', e => openHost(e.target.data('hid')));
+      cy.on('tap', 'node[type="router"], node[type="switch"]', e => openDevice(e.target.data('did')));
+      cy.on('tap', e => { if (e.target === cy) closeDrawer(); });
+    });
+
+    function setMode(m) {
+      MODE = m;
+      try { localStorage.setItem('netmap.mode', m); } catch (e) { }
+      $('#m-tree').setAttribute('aria-pressed', m === 'tree');
+      $('#m-subnet').setAttribute('aria-pressed', m === 'subnet');
+      if (!GRAPH) return;
+      if (cy) cy.destroy();
+      cy = cytoscape({ container: $('#map'), elements: elementsFor(GRAPH), style: cyStyle(), wheelSensitivity: .25, minZoom: .1, maxZoom: 3 });
+      applyIcons(); runLayout();
+      cy.on('tap', 'node[type="host"]', e => openHost(e.target.data('hid')));
+      cy.on('tap', 'node[type="router"], node[type="switch"]', e => openDevice(e.target.data('did')));
+      cy.on('tap', e => { if (e.target === cy) closeDrawer(); });
+    }
+    $('#m-tree').onclick = () => setMode('tree');
+    $('#m-subnet').onclick = () => setMode('subnet');
+    $('#relayout').onclick = runLayout;
+    $('#fit').onclick = () => cy && cy.fit(undefined, 40);
+    $('#m-tree').setAttribute('aria-pressed', MODE === 'tree');
+    $('#m-subnet').setAttribute('aria-pressed', MODE === 'subnet');
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (cy) { cy.style(cyStyle()); applyIcons(); }
+      renderHosts();
+    });
+
+    /* ---------- panel lateral: piezas comunes ---------- */
+    let CUR = null, DEV = null, CUSTOM = [];
+    const nameOf = h => h.label || h.hostname || h.ip;
+    const row = (k, v, cls = '') => v ? [el('dt', {}, k), el('dd', { className: cls }, v)] : [];
+
+    function closeDrawer() { $('#drawer').classList.remove('open'); CUR = DEV = null; }
+    $('#close').onclick = closeDrawer;
+
+    function parentInfo(nodeId) {
+      if (!cy) return '';
+      const e = cy.edges().filter(x => x.data('target') === nodeId)[0];
+      if (!e) return '';
+      const via = {
+        manual: 'manual', access: 'puerto del switch', arp: 'interfaz del router', trunk: 'enlace entre equipos',
+        wifi: 'WiFi', inferred: 'puerto deducido por sus clientes WiFi', recent: 'último puerto conocido', l3: 'supuesto: sin puerto detectado'
+      }[e.data('via')] || '';
+      const lab = e.data('label');
+      return `${e.source().data('label')}${lab ? ' · ' + lab : ''}${via ? ' (' + via + ')' : ''}`;
+    }
+
+    function iconPicker(current) {
+      let sel = current || '';
+      const box = el('div', { className: 'icons', role: 'group' });
+      box.setAttribute('aria-label', 'Icono');
+      const items = [['', 'Auto'], ...Object.keys(ICONS).map(k => [k, ICONS[k].n]), ...CUSTOM.map(f => [f, f])];
+      const paint = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === sel)));
+      items.forEach(([k, label]) => {
+        const b = el('button', { type: 'button', title: label },
+          k === '' ? 'Auto' : el('img', { src: iconURL(k, css('--ink')), alt: label }));
+        b.dataset.k = k;
+        b.onclick = () => { sel = k; paint(); };
+        box.append(b);
+      });
+      paint();
+      return { node: box, get: () => sel };
+    }
+
+    function linkSelect(selfNode, current) {
+      const s = el('select', { id: 'f-link' }, el('option', { value: '' }, 'Automático (según lo detectado)'));
+      if (cy) {
+        const grp = (title, sel) => {
+          const ns = cy.nodes(sel).filter(n => n.id() !== selfNode).sort((a, b) => String(a.data('label')).localeCompare(String(b.data('label'))));
+          if (!ns.length) return;
+          const og = el('optgroup', { label: title });
+          ns.forEach(n => og.append(el('option', { value: n.id() }, `${n.data('label')} (${n.data('sub') || ''})`)));
+          s.append(og);
+        };
+        grp('Router / switch', 'node[type="router"], node[type="switch"]');
+        grp('Equipos', 'node[type="host"]');
+      }
+      s.value = current || '';
+      return s;
+    }
+    const fld = (id, label, input) => el('div', { className: 'fld' }, el('label', { htmlFor: id }, label), input);
+    const inp = (id, val, max, ph = '') => el('input', { id, value: val ?? '', maxLength: max, placeholder: ph, autocomplete: 'off' });
+
+    /* ---------- panel: equipo ---------- */
+    async function openHost(id) {
+      DEV = null;
+      CUR = await api('host', '&id=' + id);
+      showDetail();
+      $('#drawer').classList.add('open');
+    }
+
+    function showDetail(msg = '', isErr = false) {
+      const h = CUR;
+      const svc = h.services.length
+        ? el('table', {}, el('tbody', {}, h.services.map(s => el('tr', {},
+          el('td', { className: 'mono' }, `${s.port}/${s.proto}`), el('td', {}, s.name || ''),
+          el('td', { className: 'dim' }, [s.product, s.version].filter(Boolean).join(' '))))))
+        : el('div', { className: 'dim' }, 'Sin servicios detectados (¿ya corrió el escaneo de puertos?)');
+      $('#detail').replaceChildren(
+        el('h2', {}, nameOf(h)),
+        el('span', { className: 'pill ' + h.status }, h.status === 'up' ? 'Activo' : 'Caído'),
+        el('dl', {},
+          row('IP', h.ip), row('MAC', h.mac), row('Fabricante', h.vendor), row('Nombre DNS', h.hostname),
+          row('Tipo', h.kind), row('Ubicación', h.location), row('Notas', h.notes, 'note'),
+          row('Conectado a', parentInfo('h' + h.id)),
+          row('Sistema', h.os), row('Subred', `${h.subnet} (${h.cidr})`),
+          row('Puerto', h.ports_seen.map(p => `${p.switch_name} · ${p.port_name}` + (p.vlan ? ` · VLAN ${p.vlan}` : '')).join(', ')),
+          row('Primera vez', h.first_seen), row('Última vez', h.last_seen)),
+        el('div', { className: 'actions' },
+          el('button', { className: 'btn', type: 'button', onclick: showEdit }, 'Editar datos'),
+          el('button', { className: 'btn danger', type: 'button', onclick: deleteHost }, 'Eliminar equipo')),
+        msg ? el('div', { className: 'msg' + (isErr ? ' err' : ''), role: 'status' }, msg) : '',
+        el('h3', {}, 'Servicios abiertos'), svc,
+        el('h3', {}, 'Historial'),
+        h.events.length ? el('ul', { className: 'ev' }, h.events.map(e => el('li', {},
+          el('span', { className: 't' }, ago(e.created_at)), el('span', { className: 'k ' + e.type }, EV[e.type] || e.type), el('span', {}, e.detail || ''))))
+          : el('div', { className: 'dim' }, 'Sin eventos'));
+    }
+
+    async function showEdit() {
+      const h = CUR;
+      CUSTOM = await api('icons').catch(() => []);
+      const kind = inp('f-kind', h.kind, 40, 'Elige o escribe');
+      kind.setAttribute('list', 'kinds');
+      const pick = iconPicker(h.icon);
+      window._pick = pick;
+      $('#detail').replaceChildren(
+        el('h2', {}, 'Editar equipo'),
+        el('div', { className: 'hint mono' }, `${h.ip}${h.mac ? ' · ' + h.mac : ''}`),
+        el('div', { className: 'hint' }, 'La IP y la MAC las detecta el escaneo y no se editan.'),
+        fld('f-label', 'Nombre', inp('f-label', h.label, 120, h.hostname || h.ip)),
+        fld('f-kind', 'Tipo', kind),
+        el('datalist', { id: 'kinds' }, KINDS.map(k => el('option', { value: k }))),
+        el('div', { className: 'fld' }, el('label', {}, 'Icono (si eliges Auto se usa el del tipo)'), pick.node),
+        fld('f-loc', 'Ubicación', inp('f-loc', h.location, 120, 'Ej. Oficina 2, rack, depósito')),
+        fld('f-link', 'Conectado a', linkSelect('h' + h.id, h.link_to)),
+        fld('f-port', 'Puerto / interfaz (texto de la línea)', inp('f-port', h.link_port, 60, 'Ej. Port 4, igb2')),
+        fld('f-notes', 'Notas', el('textarea', { id: 'f-notes', rows: 4, maxLength: 2000, value: h.notes ?? '' })),
+        el('div', { className: 'actions' },
+          el('button', { className: 'btn primary', type: 'button', id: 'f-save', onclick: saveEdit }, 'Guardar'),
+          el('button', { className: 'btn', type: 'button', onclick: () => showDetail() }, 'Cancelar')),
+        el('div', { className: 'msg err', id: 'f-msg', role: 'alert' }));
+      $('#f-label').focus();
+    }
+
+    async function saveEdit() {
+      const id = CUR.id, btn = $('#f-save');
+      btn.disabled = true;
+      try {
+        await post('host_update', {
+          id, label: $('#f-label').value, kind: $('#f-kind').value, icon: window._pick.get(),
+          location: $('#f-loc').value, link_to: $('#f-link').value, link_port: $('#f-port').value, notes: $('#f-notes').value
+        });
+        await loadMap();                                   // las conexiones pueden haber cambiado
+        CUR = await api('host', '&id=' + id);
+        loadHosts();
+        showDetail('Cambios guardados.');
+      } catch (e) {
+        btn.disabled = false;
+        $('#f-msg').textContent = 'No se pudo guardar: ' + e.message;
+      }
+    }
+
+    async function deleteHost() {
+      const h = CUR;
+      if (!confirm(`¿Eliminar "${nameOf(h)}" (${h.ip}) de NetMap?\n\nSe borran sus datos, servicios y notas. ` +
+        `Si el equipo sigue conectado, volverá a aparecer como nuevo en el próximo escaneo.`)) return;
+      try {
+        await post('host_delete', { id: h.id });
+        closeDrawer();
+        await loadMap();
+        refresh();
+      } catch (e) { showDetail('No se pudo eliminar: ' + e.message, true); }
+    }
+
+    /* ---------- panel: router / switch ---------- */
+    async function openDevice(id) {
+      CUR = null;
+      DEV = await api('device', '&id=' + id);
+      showDevice();
+      $('#drawer').classList.add('open');
+    }
+
+    function showDevice(msg = '', isErr = false) {
+      const d = DEV;
+      const svcs = d.services || [];
+      const svc = svcs.length
+        ? el('table', {}, el('tbody', {}, svcs.map(s => el('tr', {},
+          el('td', { className: 'mono' }, `${s.port}/${s.proto}`),
+          el('td', {}, s.name || ''),
+          el('td', { className: 'dim' }, [s.product, s.version].filter(Boolean).join(' '))))))
+        : el('div', { className: 'dim' }, 'Sin servicios detectados (¿ya corrió el escaneo de puertos?)');
+
+      const actions = [el('button', { className: 'btn', type: 'button', onclick: showDeviceEdit }, 'Editar')];
+      if (d.host_id) {
+        actions.push(el('button', { className: 'btn', type: 'button', onclick: () => openHost(d.host_id) }, 'Ver ficha de host'));
+      }
+
+      $('#detail').replaceChildren(
+        el('h2', {}, d.name),
+        el('span', { className: 'pill dev' }, d.role === 'router' ? 'Router' : 'Switch'),
+        el('dl', {},
+          row('IP', d.ip), row('Nombre SNMP', d.sysname), row('Conectado a', parentInfo('sw' + d.id)),
+          row('Última lectura', d.last_poll ? ago(d.last_poll) : 'nunca'),
+          row('Interfaces', String(d.n_ifaces)), row('MAC en puertos', String(d.n_macs)),
+          row('Vecinos LLDP', String(d.n_lldp)), row('Tabla ARP', String(d.n_arp)),
+          row('Error SNMP', d.last_error)),
+        el('div', { className: 'actions' }, actions),
+        msg ? el('div', { className: 'msg' + (isErr ? ' err' : ''), role: 'status' }, msg) : '',
+        el('h3', {}, 'Servicios abiertos'), svc);
+    }
+
+
+    async function showDeviceEdit() {
+      const d = DEV;
+      CUSTOM = await api('icons').catch(() => []);
+      const pick = iconPicker(d.icon);
+      window._pick = pick;
+      const role = el('select', { id: 'f-role' }, el('option', { value: 'switch' }, 'Switch'), el('option', { value: 'router' }, 'Router'));
+      role.value = d.role;
+      $('#detail').replaceChildren(
+        el('h2', {}, 'Editar dispositivo'),
+        el('div', { className: 'hint mono' }, d.ip),
+        fld('f-name', 'Nombre', inp('f-name', d.name, 80)),
+        fld('f-role', 'Tipo (el router queda arriba en la jerarquía)', role),
+        el('div', { className: 'fld' }, el('label', {}, 'Icono'), pick.node),
+        fld('f-link', 'Conectado a (vacío = detectar automáticamente)', linkSelect('sw' + d.id, d.link_to)),
+        fld('f-port', 'Puerto / interfaz (texto de la línea)', inp('f-port', d.link_port, 60)),
+        el('div', { className: 'actions' },
+          el('button', { className: 'btn primary', type: 'button', id: 'f-save', onclick: saveDevice }, 'Guardar'),
+          el('button', { className: 'btn', type: 'button', onclick: () => showDevice() }, 'Cancelar')),
+        el('div', { className: 'msg err', id: 'f-msg', role: 'alert' }));
+      $('#f-name').focus();
+    }
+
+    async function saveDevice() {
+      const id = DEV.id, btn = $('#f-save');
+      btn.disabled = true;
+      try {
+        await post('device_update', {
+          id, name: $('#f-name').value, role: $('#f-role').value, icon: window._pick.get(),
+          link_to: $('#f-link').value, link_port: $('#f-port').value
+        });
+        await loadMap();
+        DEV = await api('device', '&id=' + id);
+        showDevice('Cambios guardados.');
+      } catch (e) {
+        btn.disabled = false;
+        $('#f-msg').textContent = 'No se pudo guardar: ' + e.message;
+      }
+    }
+
+    /* ---------- equipos ---------- */
+    let HOSTS = [], sortK = 'ip', sortDir = 1;
+    const ipNum = ip => ip.split('.').reduce((a, b) => a * 256 + +b, 0);
+    const hostName = h => h.label || h.hostname || (h.device ? h.device : '');
+    function renderHosts() {
+      const q = $('#filter').value.trim().toLowerCase();
+      const rows = HOSTS.filter(h => !q || [h.ip, h.label, h.hostname, h.device, h.kind, h.location, h.mac, h.vendor, h.subnet].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => {
+          const va = sortK === 'ip' ? ipNum(a.ip) : (sortK === 'name' ? hostName(a) : a[sortK]) ?? '';
+          const vb = sortK === 'ip' ? ipNum(b.ip) : (sortK === 'name' ? hostName(b) : b[sortK]) ?? '';
+          return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
+        });
+      const ink = css('--ink');
+      $('#rows').replaceChildren(...rows.map(h => {
+        const ic = effIcon({ icon: h.icon, kind: h.kind, type: 'host' });
+        const tr = el('tr', { tabIndex: 0 },
+          el('td', { className: 'ip mono' }, el('span', { className: 'dot ' + h.status }),
+            el('img', { src: iconURL(ic, ink), alt: '' }), h.ip),
+          el('td', {}, hostName(h)), el('td', { className: 'dim' }, h.kind || (h.device ? 'Router / switch' : '')),
+          el('td', { className: 'mono dim' }, h.mac || ''),
+          el('td', { className: 'dim' }, h.vendor || ''), el('td', { className: 'dim' }, h.subnet),
+          el('td', {}, h.open_ports > 0 ? String(h.open_ports) : ''), el('td', { className: 'dim' }, ago(h.last_seen)));
+        const go = () => { document.querySelector('[data-tab="map"]').click(); openHost(h.id); };
+        tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
+        return tr;
+      }));
+      $('#rows-empty').hidden = HOSTS.length > 0;
+      const down = HOSTS.filter(h => h.status === 'down').length;
+      $('#purge').textContent = down ? `Quitar caídos (${down})` : 'Quitar caídos';
+      $('#purge').disabled = down === 0;
+    }
+    $('#purge').onclick = async () => {
+      const n = HOSTS.filter(h => h.status === 'down').length;
+      if (!n || !confirm(`¿Eliminar los ${n} equipos que figuran como caídos?\n\nSe pierden también sus nombres, tipos y notas. ` +
+        `Si alguno vuelve a conectarse, aparecerá como nuevo.`)) return;
+      try { await post('hosts_delete_down'); closeDrawer(); await refresh(); await loadMap(); }
+      catch (e) { alert('No se pudo completar: ' + e.message); }
+    };
+    document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+      sortDir = sortK === th.dataset.k ? -sortDir : 1; sortK = th.dataset.k; renderHosts();
+    });
+    $('#filter').oninput = renderHosts;
+    const loadHosts = guarded('Equipos', async () => { HOSTS = await api('hosts'); renderHosts(); });
+
+    /* ---------- eventos ---------- */
+    const loadEvents = guarded('Cambios', async () => {
+      const ev = await api('events');
+      $('#events').replaceChildren(...(ev.length ? ev.map(e => el('li', {},
+        el('span', { className: 't' }, e.created_at), el('span', { className: 'k ' + e.type }, EV[e.type] || e.type), el('span', {}, e.detail || '')))
+        : [el('li', {}, el('span', { className: 'empty' }, 'Sin cambios registrados todavía.'))]));
+    });
+
+    /* ---------- arranque ---------- */
+    const refresh = () => Promise.all([loadSummary(), loadHosts(), loadEvents()]);
+    loadMap(); refresh();
+    setInterval(refresh, 60000);
+  </script>
+</body>
+
+</html>
