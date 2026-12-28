@@ -1,0 +1,4 @@
+; Copiar a config.ini y proteger:  chmod 640 config.ini  (contiene la clave del router/AP)
+[router]
+url = http://192.168.1.X
+password = LA_CLAVE_DEL_AP
