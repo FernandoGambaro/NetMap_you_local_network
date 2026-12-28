@@ -1,1 +1,5 @@
-
+Imágenes propias para los equipos
+---------------------------------
+Copia aquí archivos .png, .jpg, .webp, .gif o .svg (idealmente cuadrados, fondo transparente).
+Aparecen automáticamente al final del selector de iconos al editar un equipo.
+Usa nombres simples: letras, números, guion, guion bajo y punto (ej. opnsense.png).
