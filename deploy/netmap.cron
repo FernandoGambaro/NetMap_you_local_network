@@ -1,0 +1,18 @@
+# /etc/cron.d/netmap   (archivo de root, el usuario va en la 6ª columna)
+# Los escaneos corren con un usuario dedicado, NO con www-data.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Hosts activos cada 10 minutos
+*/10 * * * *  netmap  flock -n /tmp/netmap-discover.lock php /var/www/netmap/bin/scan.php discover >> /var/log/netmap/discover.log 2>&1
+
+# Tabla de MACs y vecinos del switch cada 10 minutos (desfasado 5 min)
+5-55/10 * * * *  netmap  flock -n /tmp/netmap-snmp.lock php /var/www/netmap/bin/snmp.php >> /var/log/netmap/snmp.log 2>&1
+
+# Puertos y servicios una vez por noche (agrega --os para detectar el sistema operativo)
+30 3 * * *  netmap  flock -n /tmp/netmap-ports.lock php /var/www/netmap/bin/scan.php ports >> /var/log/netmap/ports.log 2>&1
+
+# Clientes WiFi del Access Point (requiere 'wifi_aps' en config.php).
+# OJO: el AP admite una sola sesión de administrador: cada consulta saca de su web a quien la esté usando.
+# Por eso se consulta cada 15 minutos; ajusta o desactiva esta línea si administras el AP con frecuencia.
+2-59/15 * * * *  netmap  flock -n /tmp/netmap-wifi.lock php /var/www/netmap/bin/wifi.php >> /var/log/netmap/wifi.log 2>&1
