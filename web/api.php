@@ -26,6 +26,41 @@ const BUILTIN_ICONS = [
 ];
 const ICON_DIR = __DIR__ . '/icons';
 
+/**
+ * Devuelve el id de la subred cuyo CIDR contiene a $ip (o null si no coincide).
+ */
+function subnet_id_for_ip(string $ip, array $subnets): ?int
+{
+    $ipLong = ip2long($ip);
+    if ($ipLong === false) {
+        return null;
+    }
+
+    $bestId = null;
+    $bestPrefix = -1;
+
+    foreach ($subnets as $s) {
+        $cidr = trim((string) ($s['cidr'] ?? ''));
+        if ($cidr === '' || !str_contains($cidr, '/')) {
+            continue;
+        }
+        [$netIp, $prefixStr] = explode('/', $cidr, 2);
+        $netLong = ip2long(trim($netIp));
+        $prefix = (int) $prefixStr;
+        if ($netLong === false || $prefix < 0 || $prefix > 32) {
+            continue;
+        }
+
+        $mask = $prefix === 0 ? 0 : (-1 << (32 - $prefix));
+        if (($ipLong & $mask) === ($netLong & $mask) && $prefix > $bestPrefix) {
+            $bestPrefix = $prefix;
+            $bestId = (int) $s['id'];
+        }
+    }
+
+    return $bestId;
+}
+
 function out($data, int $code = 200): never
 {
     http_response_code($code);
@@ -329,16 +364,19 @@ function build_graph(): array
         $roleOf[(int) $d['id']] = $d['role'];
         if ($d['role'] === 'router' && $firstRouter === null)
             $firstRouter = (int) $d['id'];
-        $nodes[] = [
-            'data' => [
-                'id' => $id,
-                'did' => (int) $d['id'],
-                'label' => $d['name'],
-                'sub' => $d['ip'],
-                'type' => $d['role'],
-                'icon' => $d['icon']
-            ]
+        $subId = subnet_id_for_ip((string) $d['ip'], $subnets);
+        $nodeData = [
+            'id' => $id,
+            'did' => (int) $d['id'],
+            'label' => $d['name'],
+            'sub' => $d['ip'],
+            'type' => $d['role'],
+            'icon' => $d['icon'],
         ];
+        if ($subId !== null) {
+            $nodeData['net'] = 'net' . $subId;
+        }
+        $nodes[] = ['data' => $nodeData];
     }
 
     // MAC de las interfaces de los dispositivos (normalizadas): los "hosts" con esa MAC son el propio dispositivo

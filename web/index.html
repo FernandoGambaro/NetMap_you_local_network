@@ -14,6 +14,7 @@
       --line: #cdd5dc;
       --up: #0e7c66;
       --down: #8a97a3;
+      --down-ring: #d92d20;
       --sw: #274c9c;
       --warn: #b45f06;
       --focus: #274c9c;
@@ -29,6 +30,7 @@
         --line: #2b3640;
         --up: #35c4a3;
         --down: #5f6d7a;
+        --down-ring: #f97066;
         --sw: #7aa2ff;
         --warn: #f0a548;
         --focus: #7aa2ff;
@@ -337,7 +339,8 @@
     }
 
     .pill.down {
-      color: var(--down);
+      color: var(--down-ring);
+      border-color: var(--down-ring);
     }
 
     .pill.dev {
@@ -500,7 +503,7 @@
     }
 
     .dot.down {
-      background: var(--down);
+      background: var(--down-ring);
     }
 
     ul.ev {
@@ -530,7 +533,7 @@
     }
 
     ul.ev .k.down {
-      color: var(--down);
+      color: var(--down-ring);
       font-weight: 600;
     }
 
@@ -589,7 +592,7 @@
       <div id="map"></div>
       <div class="legend">
         <span><i style="background:var(--up)"></i>Activo</span>
-        <span><i style="background:var(--down)"></i>Caído</span>
+        <span><i style="background:var(--down-ring)"></i>Caído</span>
         <span><i style="background:var(--sw)"></i>Router / switch</span>
         <span><i class="dash"></i>Supuesto o último puerto conocido</span>
         <span><i class="dash" style="border-top-style:dotted;border-top-color:var(--up)"></i>WiFi</span>
@@ -697,7 +700,7 @@
     function iconURL(key, color) {
       if (key && key.includes('.')) return 'icons/' + encodeURIComponent(key);          // imagen propia
       const d = (ICONS[key] || ICONS.generic).d;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
       return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
     }
     const effIcon = d => d.icon || KIND_ICON[(d.kind || '').toLowerCase()] ||
@@ -740,18 +743,74 @@
         { selector: 'node', style: { 'font-family': 'system-ui, sans-serif', color: ink, 'font-size': 10, 'text-wrap': 'wrap' } },
         {
           selector: 'node[type="host"], node[type="switch"], node[type="router"]', style: {
-            shape: 'ellipse', 'background-color': css('--panel'), 'border-width': 2, 'border-color': css('--up'),
-            'background-image': 'data(img)', 'background-fit': 'none', 'background-width': '62%', 'background-height': '62%',
-            'background-position-x': '50%', 'background-position-y': '50%', label: 'data(label)',
-            'text-valign': 'bottom', 'text-margin-y': 5, 'min-zoomed-font-size': 7
+            shape: 'ellipse',
+            'background-opacity': 0,       // sin fondo circular
+            'border-width': 0,             // sin círculo/borde alrededor
+            'background-color': css('--panel'),
+            'background-clip': 'node',
+            //'border-width': 2,
+            'border-color': css('--up'),
+            'background-image': 'data(img)',
+            'background-fit': 'contain',
+            'background-width': '62%',
+            'background-height': '62%',
+            'background-position-x': '50%',
+            'background-position-y': '50%',
+            'background-repeat': 'no-repeat',
+            label: 'data(label)',
+            'text-valign': 'bottom',
+            'text-margin-y': 5,
+            'min-zoomed-font-size': 7
           }
         },
-        { selector: 'node[type="host"]', style: { width: 38, height: 38 } },
-        { selector: 'node[type="host"][status="down"]', style: { 'border-color': css('--down'), 'border-style': 'dashed', opacity: .8 } },
-        { selector: 'node[?custom]', style: { 'background-fit': 'contain', 'background-width': '80%', 'background-height': '80%' } },
+        {
+          selector: 'node[type="host"]',
+          style: {
+            width: 38,
+            height: 38,
+            'background-fit': 'contain',
+            'background-width': '68%',
+            'background-height': '68%',
+            'background-position-x': '50%',
+            'background-position-y': '50%',
+            'background-repeat': 'no-repeat'
+          }
+        },
+        {
+          selector: 'node[type="host"][status="down"]', style: {
+            'border-color': css('--down-ring'),
+            'border-style': 'solid',
+            'border-width': 3,
+            opacity: .95
+          }
+        },
+        {
+          selector: 'node[?custom]', style: {
+            shape: 'rectangle',
+            'background-opacity': 0,       // sin fondo circular
+            'border-width': 0,             // sin círculo/borde alrededor
+            'background-clip': 'none',     // evita que recorte la imagen
+            'background-fit': 'contain',
+            'background-width': '100%',
+            'background-height': '100%',
+            'background-position-x': '50%',
+            'background-position-y': '50%',
+            'background-repeat': 'no-repeat',
+            'text-margin-y': 6
+          }
+        },
+        {
+          selector: 'node[type="host"][status="down"][?custom]', style: {
+            'border-width': 2,
+            'border-color': css('--down-ring'),
+            'border-style': 'solid',
+            'background-opacity': 0,
+            shape: 'round-rectangle'
+          }
+        },
         {
           selector: 'node[type="switch"], node[type="router"]', style: {
-            width: 54, height: 54, 'border-width': 3,
+            width: 44, height: 44, 'border-width': 0,
             'border-color': css('--sw'), 'font-size': 11, 'font-weight': 600
           }
         },
@@ -780,21 +839,29 @@
 
     function applyIcons() {
       if (!cy) return;
-      const ink = css('--ink'), mut = css('--muted');
+      const ink = css('--ink'), downRing = css('--down-ring');
       cy.nodes().forEach(n => {
         const d = n.data();
         if (d.type === 'subnet') return;
         const k = effIcon(d);
         n.data('custom', k.includes('.'));
-        n.data('img', iconURL(k, d.status === 'down' ? mut : ink));
+        n.data('img', iconURL(k, d.status === 'down' ? downRing : ink));
       });
     }
+
 
     function elementsFor(g) {
       const nodes = g.nodes.map(n => ({ data: { ...n.data } }));
       if (MODE === 'subnet') {
         const ids = new Set(g.subnets.map(s => 'net' + s.id));
-        nodes.forEach(n => { if (n.data.type === 'host' && ids.has(n.data.net)) n.data.parent = n.data.net; });
+        nodes.forEach(n => {
+          if (
+            (n.data.type === 'host' || n.data.type === 'router' || n.data.type === 'switch') &&
+            ids.has(n.data.net)
+          ) {
+            n.data.parent = n.data.net;
+          }
+        });
         g.subnets.forEach(s => nodes.push({ data: { id: 'net' + s.id, label: s.name + '\n' + s.cidr, type: 'subnet' } }));
       }
       return [...nodes, ...g.edges.map(e => ({ data: { ...e.data } }))];
